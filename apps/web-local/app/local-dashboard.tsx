@@ -235,7 +235,7 @@ function LocalOrderCard({ order, busy, onAccept, onReject, onReady, onConfirm }:
     <div className="local-ticket-row"><button type="button" onClick={() => printLocalTicket(order)}>Imprimir / guardar ticket PDF</button></div>
     <div className="local-order-kind">{isAutopedido ? 'AUTOPEDIDO' : `Cliente · ${order.cliente_nombre}`}</div>
     {!isAutopedido && <div className="local-customer-history"><span>{order.cliente_pedidos_total} {order.cliente_pedidos_total === 1 ? 'pedido' : 'pedidos'} en FOODXPRES</span>{order.cliente_pedidos_total === 1 && <strong>Cliente nuevo</strong>}</div>}
-    {!isAutopedido && order.tiempo_estimado != null && <p className="local-order-prep-time">Preparación estimada · {order.tiempo_estimado} min</p>}
+    {order.tiempo_estimado != null && <p className="local-order-prep-time">Preparación estimada · {order.tiempo_estimado} min</p>}
     {isAutopedido ? <div className="local-order-customer-info"><a href={`tel:${order.cliente_celular}`}>☎ {order.cliente_celular || 'Sin celular'}</a><span>📍 {order.direccion_snapshot?.direccion || 'Dirección no disponible'}</span>{order.direccion_snapshot?.referencia && <small>Ref.: {order.direccion_snapshot.referencia}</small>}</div> : <div className="local-order-items">{order.items.length ? order.items.map((item) => <div className="local-order-item" key={item.id}>
       <div className="local-order-item-line"><strong><b>{item.cantidad} ×</b> {item.nombre_snapshot}</strong><strong>{money(item.subtotal)}</strong></div>
       {item.opciones?.map((option, index) => <small key={`${item.id}-${index}`}>{option.grupo}: {option.opcion}{Number(option.precio_extra) > 0 ? ` (+${money(option.precio_extra)})` : ''}</small>)}

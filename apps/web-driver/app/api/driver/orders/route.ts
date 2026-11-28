@@ -22,6 +22,8 @@ export async function GET(request: NextRequest) {
       rows = await sql`
         SELECT sp.id, sp.estado, sp.subtotal, sp.costo_envio, sp.distancia_km,
                sp.tiempo_estimado, sp.direccion_snapshot, sp.creado_en,
+               CASE WHEN sp.aceptado_en IS NOT NULL AND sp.tiempo_estimado IS NOT NULL
+                 THEN sp.aceptado_en + (sp.tiempo_estimado * INTERVAL '1 minute') END AS listo_estimado_en,
                sp.entrega_reportada_en, sp.driver_comision_monto,
                p.codigo AS pedido_codigo, p.notas AS pedido_notas,
                p.total AS pedido_total, p.metodo_pago, p.paga_con,

@@ -9,7 +9,7 @@ type Section = 'available' | 'current' | 'history'
 type Item = { id: string; nombre_snapshot: string; cantidad: number; subtotal: number; notas: string | null; opciones: { grupo: string; opcion: string; precio_extra: number | string }[] }
 type Order = {
   id: string; estado: string; subtotal: number | string; costo_envio: number | string; distancia_km: number | string | null
-  tiempo_estimado: number | null; direccion_snapshot: { direccion?: string; etiqueta?: string; referencia?: string; lat?: number; lng?: number } | null
+  tiempo_estimado: number | null; listo_estimado_en?: string | null; direccion_snapshot: { direccion?: string; etiqueta?: string; referencia?: string; lat?: number; lng?: number } | null
   creado_en: string; finalizado_en?: string | null; driver_asignado_en: string | null; driver_llego_en: string | null; listo_en: string | null
   pedido_total: number | string; metodo_pago: 'EFECTIVO' | 'YAPE' | 'PLIN'; paga_con: number | string | null
   driver_llego_cliente_en?: string | null
@@ -30,6 +30,7 @@ const whatsappLink = (phone: string | null, message: string) => {
   return `https://wa.me/${digits.startsWith('51') ? digits : `51${digits}`}?text=${encodeURIComponent(message)}`
 }
 const dateTime = (value: string | null) => value ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
+const hourMinute = (value: string | null | undefined) => value ? new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) : '—'
 const elapsedLabel = (start: string, endOrNow: number | string) => {
   const startMs = new Date(start).getTime(), endMs = typeof endOrNow === 'number' ? endOrNow : new Date(endOrNow).getTime()
   const seconds = Math.max(0, Math.floor((endMs - startMs) / 1000))
@@ -219,9 +220,12 @@ function OrderCard({ order, driverName, section, clockNow, canTake, takeBlockedL
   const vueltoEsperado = order.paga_con == null ? null : Math.max(0, Number(order.paga_con) - Number(order.pedido_total))
   const statusLabel = order.estado === 'EN_CLIENTE' ? 'Llegaste al cliente' : order.estado === 'ENTREGA_PENDIENTE_CONFIRMACION' ? (order.direccion_snapshot?.etiqueta === 'Autopedido' ? 'Listo para cerrar' : 'Esperando confirmación del cliente') : order.estado.replaceAll('_', ' ')
   const elapsedEnd = order.finalizado_en || order.entregado_en || (['ENTREGADO', 'CANCELADO', 'RECHAZADO'].includes(order.estado) ? order.creado_en : clockNow)
+  const prepStartedAt = order.listo_estimado_en && order.tiempo_estimado ? new Date(order.listo_estimado_en).getTime() - order.tiempo_estimado * 60_000 : null
+  const prepProgress = prepStartedAt == null || !order.tiempo_estimado ? 0 : Math.max(0, Math.min(100, ((clockNow - prepStartedAt) / (order.tiempo_estimado * 60_000)) * 100))
   return <article className="order-card">
     <div className="order-card-head"><div><span className="order-id">PEDIDO {order.pedido_codigo || order.id.slice(0, 8).toUpperCase()}</span><span className={`state-pill ${order.estado.toLowerCase()}`}>{statusLabel}</span></div><span className="order-date">{dateTime(order.driver_asignado_en ?? order.listo_en ?? order.creado_en)}</span></div>
     <div className="order-elapsed" aria-live="off"><span aria-hidden="true">⏱</span><span>Tiempo del pedido</span><strong>{clockNow ? elapsedLabel(order.creado_en, elapsedEnd) : '…'}</strong></div>
+    {section === 'available' && <div className="prep-eta" aria-label="Estimación de preparación"><div className="prep-eta-labels"><span>Preparación del local{order.tiempo_estimado ? ` · ${order.tiempo_estimado} min` : ''}</span><strong>{order.estado === 'LISTO' ? 'Listo para recoger' : order.listo_estimado_en ? `Listo aprox. ${hourMinute(order.listo_estimado_en)}` : 'Esperando aceptación del local'}</strong></div><div className="prep-eta-track"><i className={order.estado === 'LISTO' ? 'complete' : ''} style={{ width: `${order.estado === 'LISTO' ? 100 : prepProgress}%` }} /></div><div className="prep-eta-stages"><span className={order.estado !== 'PENDIENTE' ? 'active' : ''}>Aceptado</span><span className={order.estado === 'LISTO' ? 'active' : ''}>Listo</span></div></div>}
     <div className="order-money"><div><span>Productos</span><strong>{money(order.subtotal)}</strong></div><div><span>Costo de envío</span><strong>{money(order.costo_envio)}</strong></div><div className="money-total"><span>Total pedido</span><strong>{money(total)}</strong></div></div>
     <div className="items-box payment-box"><strong>Pago del cliente · {metodoPago}</strong>{order.metodo_pago === 'EFECTIVO' && <><div className="item-line"><span>Pagará con</span><strong>{money(order.paga_con)}</strong></div><div className="item-line"><span>Vuelto esperado</span><strong>{money(vueltoEsperado)}</strong></div></>}</div>
     <div className="place-row"><span className="place-icon">⌂</span><div className="place-body"><strong>{order.restaurante_nombre}</strong><span>{order.restaurante_direccion || 'Dirección no disponible'}</span><div className="contact-links">{order.restaurante_celular && <><a href={phoneLink(order.restaurante_celular)}>Llamar · {order.restaurante_celular}</a><button type="button" className="whatsapp-link" onClick={() => setWhatsappTarget('restaurant')}>WhatsApp</button></>}</div></div></div>
