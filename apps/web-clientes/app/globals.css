@@ -57,6 +57,7 @@ html[data-theme='light'] .foodxpres-logo-mark .logo-mark-light { display: block;
 html[data-theme='light'] .foodxpres-wordmark { color: #191b16; }
 html[data-theme='light'] .home-section-title,
 html[data-theme='light'] .order-page-title { color: #20231d; }
+html[data-theme='light'] .restaurant-menu-category-title { color: #20231d; }
 html[data-theme='light'] .home-category-bar { border-bottom-color: rgba(126, 211, 33, 0.32); }
 html[data-theme='light'] .home-category-chip:not([aria-pressed='true']) .home-category-icon {
   border-color: rgba(126, 211, 33, 0.42);
@@ -93,6 +94,10 @@ body {
 }
 
 .foodxpres-wordmark { color: #fff; }
+.foodxpres-home-link { display: flex; flex-shrink: 0; align-items: center; gap: 8px; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.foodxpres-home-link:focus { outline: none; }
+.foodxpres-home-link:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 4px; border-radius: 8px; }
+.foodxpres-home-link .foodxpres-wordmark { user-select: none; -webkit-user-select: none; }
 
 .foodxpres-logo-mark {
   display: inline-flex;

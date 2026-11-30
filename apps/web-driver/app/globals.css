@@ -81,7 +81,8 @@ button, input { font: inherit; }
 .prep-eta-track { height: 5px; margin: 9px 0 6px; overflow: hidden; background: #30352e; border-radius: 5px; }
 .prep-eta-track i { display: block; height: 100%; background: var(--green); border-radius: inherit; transition: width .3s; }
 .prep-eta-track i.complete { background: #8bdd37; }
-.prep-eta-stages { display: flex; justify-content: space-between; color: #78827c; font-size: 9px; }
+.prep-eta-stages { display: flex; justify-content: space-between; gap: 8px; color: #78827c; font-size: 9px; }
+.prep-eta-stages span { max-width: 33%; }
 .prep-eta-stages .active { color: #b5d895; }
 .order-id { color: #e5e9e2; font-size: 12px; font-weight: 800; letter-spacing: .3px; }
 .state-pill { padding: 4px 8px; color: #b9d69d; background: #26361c; border-radius: 20px; font-size: 9px; font-weight: 700; }

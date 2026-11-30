@@ -71,7 +71,7 @@ export default function RestauranteMenu({
             id={`subcat-${grupo.id}`}
             className="scroll-mt-32"
           >
-            <h2 className="text-lg font-black text-white mb-3 flex items-center gap-2">
+            <h2 className="restaurant-menu-category-title text-lg font-black text-white mb-3 flex items-center gap-2">
               {grupo.nombre}
               <span className="text-xs font-medium text-gray-500">
                 {grupo.platos.length}

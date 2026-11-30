@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import DriverSelector from './driver-selector'
 
@@ -28,6 +28,7 @@ interface Historial {
 interface SubPedido {
   id: string
   estado: string
+  creado_en: string
   entrega_reportada_en?: string | null
   driver_llego_cliente_en?: string | null
   cliente_confirmo_en?: string | null
@@ -113,6 +114,20 @@ const ESTADOS_SIGUIENTES: Record<string, string[]> = {
   RECHAZADO: [],
 }
 
+const ESTADOS_FINALIZADOS = new Set(['ENTREGADO', 'CANCELADO', 'RECHAZADO'])
+
+function tiempoTranscurrido(desde: string, hasta: number | string) {
+  const startMs = new Date(desde).getTime()
+  const endMs = typeof hasta === 'number' ? hasta : new Date(hasta).getTime()
+  const segundos = Math.max(0, Math.floor((endMs - startMs) / 1000))
+  const dias = Math.floor(segundos / 86_400)
+  const horas = Math.floor((segundos % 86_400) / 3600)
+  const minutos = Math.floor((segundos % 3600) / 60)
+  const resto = segundos % 60
+  const reloj = [horas, minutos, resto].map((valor) => String(valor).padStart(2, '0')).join(':')
+  return dias ? `${dias} d ${reloj}` : reloj
+}
+
 export default function PedidoDetalleMulti({
   pedido,
 }: {
@@ -124,6 +139,13 @@ export default function PedidoDetalleMulti({
   const [localActivo, setLocalActivo] = useState(0)
   const [mostrarTiempoAceptacion, setMostrarTiempoAceptacion] = useState(false)
   const [tiempoEstimado, setTiempoEstimado] = useState('30')
+  const [ahora, setAhora] = useState(0)
+
+  useEffect(() => {
+    setAhora(Date.now())
+    const interval = window.setInterval(() => setAhora(Date.now()), 1000)
+    return () => window.clearInterval(interval)
+  }, [])
 
   const esMulti = pedido.sub_pedidos.length > 1
   const primeraDireccion = pedido.sub_pedidos[0]?.direccion_snapshot || {}
@@ -406,6 +428,18 @@ export default function PedidoDetalleMulti({
                 {ESTADO_LABELS[spActual.estado] || spActual.estado}
               </span>
             </div>
+
+            {(() => {
+              const finalEvent = ESTADOS_FINALIZADOS.has(spActual.estado)
+                ? [...spActual.historial].reverse().find((event) => event.estado === spActual.estado)
+                : null
+              const endAt = finalEvent?.creado_en ?? (ESTADOS_FINALIZADOS.has(spActual.estado) ? spActual.creado_en : null)
+              return <div className="mt-3 flex items-center gap-2 rounded-lg border border-line bg-surface-dark px-3 py-2 text-xs text-gray-400">
+                <span aria-hidden="true">⏱</span>
+                <span>Tiempo del pedido</span>
+                <strong className="ml-auto font-mono text-brand">{ahora ? tiempoTranscurrido(spActual.creado_en, endAt ?? ahora) : '…'}</strong>
+              </div>
+            })()}
 
             {/* Costes específicos de este local + cuánto cobra el driver */}
             <div className="grid grid-cols-3 gap-3 mt-4 pt-4 border-t border-line">

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useCarrito } from '@/lib/carrito/store'
 import { useDireccionActual, type DireccionLocal } from '@/hooks/use-direccion-actual'
+import DireccionesSelector from '@/components/direcciones/direcciones-selector'
 
 interface Props {
   estaLogueado: boolean
@@ -31,9 +32,16 @@ export default function CarritoCliente({
   const vaciar = useCarrito((s) => s.vaciar)
 
   // 🎯 Ahora usa directamente la dirección (BD o localStorage)
-  const direccionActual = useDireccionActual(direccionDeBD)
+  const direccionPredeterminada = useDireccionActual(direccionDeBD)
+  const [direccionSeleccionada, setDireccionSeleccionada] = useState<DireccionLocal | null>(null)
+  const direccionActual = direccionSeleccionada ?? direccionPredeterminada
+  const [selectorDireccionesAbierto, setSelectorDireccionesAbierto] = useState(false)
 
   const [enviosPorLocal, setEnviosPorLocal] = useState<Record<string, { costo: number | null; distancia_km: number | null; permitido: boolean; razon: string | null }>>({})
+  const [calculandoEnvios, setCalculandoEnvios] = useState(false)
+  const [errorCotizacion, setErrorCotizacion] = useState('')
+  const [cotizacionKey, setCotizacionKey] = useState('')
+  const [reintentoCotizacion, setReintentoCotizacion] = useState(0)
   const [propina, setPropina] = useState(0)
   const [otraPropina, setOtraPropina] = useState('')
   const [esOtraPropina, setEsOtraPropina] = useState(false)
@@ -72,51 +80,67 @@ export default function CarritoCliente({
   }, {})
 
   const gruposArr = Object.values(grupos)
+  const restauranteIdsKey = [...new Set(items.map((item) => item.restaurante_id))].sort().join('|')
+  const deliveryKey = direccionActual
+    ? `${direccionActual.id ?? 'temporal'}|${direccionActual.lat}|${direccionActual.lng}|${restauranteIdsKey}`
+    : ''
+  const cotizacionVigente = Boolean(deliveryKey) && cotizacionKey === deliveryKey && !calculandoEnvios
 
   // ============================================
   // Calcular envíos cuando hay dirección + items
   // ============================================
   useEffect(() => {
-    if (!direccionActual?.lat || !direccionActual?.lng) {
+    if (direccionActual?.lat == null || direccionActual?.lng == null || !restauranteIdsKey || items.length === 0) {
       setEnviosPorLocal({})
+      setCotizacionKey('')
+      setCalculandoEnvios(false)
+      setErrorCotizacion('')
       return
     }
-    if (items.length === 0) {
-      setEnviosPorLocal({})
-      return
-    }
-
-    const ids = [...new Set(items.map((i) => i.restaurante_id))]
-
+    const controller = new AbortController()
+    setEnviosPorLocal({})
+    setCotizacionKey('')
+    setErrorCotizacion('')
+    setCalculandoEnvios(true)
     fetch('/api/envio/calcular-multi', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        restaurante_ids: ids,
+        restaurante_ids: restauranteIdsKey.split('|'),
         lat: direccionActual.lat,
         lng: direccionActual.lng,
       }),
+      signal: controller.signal,
     })
-      .then((r) => r.json())
+      .then(async (response) => {
+        const data = await response.json()
+        if (!response.ok || !data.ok) throw new Error(data.error || 'No se pudo calcular el delivery.')
+        return data
+      })
       .then((data) => {
-        if (data.ok) {
-          const map: Record<string, { costo: number | null; distancia_km: number | null; permitido: boolean; razon: string | null }> = {}
-          for (const item of data.data) {
-            map[item.restaurante_id] = {
-              costo: item.costo == null ? null : Number(item.costo),
-              distancia_km: item.distancia_km == null ? null : Number(item.distancia_km),
-              permitido: Boolean(item.permitido),
-              razon: item.razon || null,
-            }
+        if (controller.signal.aborted) return
+        const map: Record<string, { costo: number | null; distancia_km: number | null; permitido: boolean; razon: string | null }> = {}
+        for (const item of data.data) {
+          map[item.restaurante_id] = {
+            costo: item.costo == null ? null : Number(item.costo),
+            distancia_km: item.distancia_km == null ? null : Number(item.distancia_km),
+            permitido: Boolean(item.permitido),
+            razon: item.razon || null,
           }
-          setEnviosPorLocal(map)
         }
+        setEnviosPorLocal(map)
+        setCotizacionKey(deliveryKey)
       })
-      .catch(() => {
+      .catch((cause) => {
+        if (controller.signal.aborted) return
         setEnviosPorLocal({})
+        setErrorCotizacion(cause instanceof Error ? cause.message : 'No se pudo calcular el delivery.')
       })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.length, direccionActual?.lat, direccionActual?.lng])
+      .finally(() => {
+        if (!controller.signal.aborted) setCalculandoEnvios(false)
+      })
+    return () => controller.abort()
+  }, [deliveryKey, direccionActual?.lat, direccionActual?.lng, restauranteIdsKey, reintentoCotizacion])
 
   // ============================================
   // Cálculos
@@ -125,7 +149,7 @@ export default function CarritoCliente({
     (s, i) => s + i.precio_unitario * i.cantidad,
     0
   )
-  const envioTotal = Object.values(enviosPorLocal).reduce(
+  const envioTotal = (cotizacionVigente ? Object.values(enviosPorLocal) : []).reduce(
     (s, v) => s + (v.costo || 0),
     0
   )
@@ -163,6 +187,11 @@ export default function CarritoCliente({
 
     if (!direccionActual?.id) {
       setError('Necesitas una dirección de entrega')
+      return
+    }
+
+    if (!cotizacionVigente) {
+      setError(calculandoEnvios ? 'Espera a que termine el nuevo cálculo del delivery.' : errorCotizacion || 'Vuelve a calcular el delivery antes de confirmar.')
       return
     }
 
@@ -317,17 +346,18 @@ export default function CarritoCliente({
             </p>
           )}
         </div>
-        <Link
-          href="/direcciones"
+        <button
+          type="button"
+          onClick={() => estaLogueado ? setSelectorDireccionesAbierto(true) : router.push('/direcciones')}
           className="text-xs text-brand hover:underline font-bold whitespace-nowrap flex-shrink-0"
         >
           Cambiar
-        </Link>
+        </button>
       </div>
 
       {/* GRUPOS */}
       {gruposArr.map((grupo) => {
-        const envio = enviosPorLocal[grupo.restaurante_id]
+        const envio = cotizacionVigente ? enviosPorLocal[grupo.restaurante_id] : undefined
 
         return (
           <div key={grupo.restaurante_id} className="border-b border-line">
@@ -342,6 +372,8 @@ export default function CarritoCliente({
                 <div>Delivery: <strong className="text-brand">{envio?.costo != null ? `S/ ${envio.costo.toFixed(2)}` : 'No disponible'}</strong></div>
               </div>
             </div>
+            {calculandoEnvios && <p className="px-4 pb-2 text-[11px] text-gray-400">Recalculando delivery para esta dirección…</p>}
+            {!calculandoEnvios && errorCotizacion && <div className="flex items-center justify-between gap-3 px-4 pb-2 text-[11px] text-danger"><span>{errorCotizacion}</span><button type="button" className="font-bold underline" onClick={() => setReintentoCotizacion((value) => value + 1)}>Reintentar</button></div>}
             {envio && !envio.permitido && <p className="px-4 pb-2 text-[11px] text-danger">{envio.razon === 'SUPERA_DISTANCIA_MAXIMA' ? `Está a ${envio.distancia_km?.toFixed(1) ?? 'más de 15'} km; el máximo es 15 km.` : 'No se pudo obtener la ruta real por calles. Intenta de nuevo más tarde.'}</p>}
 
             <div className="divide-y divide-line">
@@ -636,13 +668,22 @@ export default function CarritoCliente({
         <button
           type="button"
           onClick={() => pasoPago ? confirmar() : (setError(null), setPasoPago(true))}
-          disabled={enviando}
+          disabled={enviando || (items.length > 0 && !cotizacionVigente)}
           className="w-full bg-brand hover:bg-brand-dark disabled:bg-brand/40 text-black font-bold py-3.5 rounded-xl transition-all active:scale-[0.98] text-sm"
         >
-          {enviando ? 'Creando pedido...' : pasoPago ? 'Confirmar pedido →' : 'Confirmar tipo de pago →'}
+          {enviando ? 'Creando pedido...' : calculandoEnvios ? 'Calculando delivery…' : pasoPago ? 'Confirmar pedido →' : 'Confirmar tipo de pago →'}
         </button>
         {pasoPago && <button type="button" onClick={() => { setPasoPago(false); setError(null) }} className="w-full mt-2 py-2 text-xs font-semibold text-gray-400 hover:text-white">← Volver al carrito</button>}
       </div>
+      {estaLogueado && <DireccionesSelector
+        open={selectorDireccionesAbierto}
+        onClose={() => setSelectorDireccionesAbierto(false)}
+        estaLogueado
+        onSeleccionar={(direccion) => {
+          setDireccionSeleccionada(direccion)
+          setError(null)
+        }}
+      />}
     </div>
   )
 }

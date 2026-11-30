@@ -94,9 +94,6 @@ export default async function HomePage({
     direccionDeBD = dirRows[0] || null
   }
 
-  const abiertos = restaurantes.filter((r) => r.abierto)
-  const masPedidos = abiertos.slice(2, 6)
-
   return (
     <>
       <FondoDecorativo />
@@ -122,8 +119,6 @@ export default async function HomePage({
           }
         >
           <HomeRestaurantes
-            abiertos={abiertos as any[]}
-            masPedidos={masPedidos as any[]}
             todos={restaurantes as any[]}
             categorias={categorias as any[]}
             categoriaInicial={categoriaActiva ?? null}

@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     if (section === 'available') {
       rows = await sql`
         SELECT sp.id, sp.estado, sp.subtotal, sp.costo_envio, sp.distancia_km,
-               sp.tiempo_estimado, sp.direccion_snapshot, sp.creado_en,
+               sp.tiempo_estimado, sp.aceptado_en, sp.listo_en, sp.direccion_snapshot, sp.creado_en,
                CASE WHEN sp.aceptado_en IS NOT NULL AND sp.tiempo_estimado IS NOT NULL
                  THEN sp.aceptado_en + (sp.tiempo_estimado * INTERVAL '1 minute') END AS listo_estimado_en,
                sp.entrega_reportada_en, sp.driver_comision_monto,
@@ -41,7 +41,9 @@ export async function GET(request: NextRequest) {
     } else if (section === 'current') {
       rows = await sql`
         SELECT sp.id, sp.estado, sp.subtotal, sp.costo_envio, sp.distancia_km,
-               sp.tiempo_estimado, sp.direccion_snapshot, sp.creado_en,
+               sp.tiempo_estimado, sp.aceptado_en, sp.direccion_snapshot, sp.creado_en,
+               CASE WHEN sp.aceptado_en IS NOT NULL AND sp.tiempo_estimado IS NOT NULL
+                 THEN sp.aceptado_en + (sp.tiempo_estimado * INTERVAL '1 minute') END AS listo_estimado_en,
                (SELECT h.creado_en FROM pedido_estado_historial h WHERE h.sub_pedido_id = sp.id AND h.cambiado_por = sp.driver_id AND h.notas IN ('Pedido aceptado por el driver', 'Pedido reservado por el driver') ORDER BY h.creado_en LIMIT 1) AS driver_asignado_en,
                (SELECT h.creado_en FROM pedido_estado_historial h WHERE h.sub_pedido_id = sp.id AND h.cambiado_por = sp.driver_id AND h.notas = 'LLEGUE' ORDER BY h.creado_en LIMIT 1) AS driver_llego_en,
                COALESCE(sp.driver_llego_cliente_en, (SELECT h.creado_en FROM pedido_estado_historial h WHERE h.sub_pedido_id = sp.id AND h.cambiado_por = sp.driver_id AND h.notas = 'LLEGUE_CLIENTE' ORDER BY h.creado_en LIMIT 1)) AS driver_llego_cliente_en,
@@ -66,7 +68,9 @@ export async function GET(request: NextRequest) {
     } else {
       rows = await sql`
         SELECT sp.id, sp.estado, sp.subtotal, sp.costo_envio, sp.distancia_km,
-               sp.tiempo_estimado, sp.direccion_snapshot, sp.creado_en,
+               sp.tiempo_estimado, sp.aceptado_en, sp.direccion_snapshot, sp.creado_en,
+               CASE WHEN sp.aceptado_en IS NOT NULL AND sp.tiempo_estimado IS NOT NULL
+                 THEN sp.aceptado_en + (sp.tiempo_estimado * INTERVAL '1 minute') END AS listo_estimado_en,
                (SELECT h.creado_en FROM pedido_estado_historial h WHERE h.sub_pedido_id = sp.id AND h.cambiado_por = sp.driver_id AND h.notas IN ('Pedido aceptado por el driver', 'Pedido reservado por el driver') ORDER BY h.creado_en LIMIT 1) AS driver_asignado_en,
                (SELECT h.creado_en FROM pedido_estado_historial h WHERE h.sub_pedido_id = sp.id AND h.cambiado_por = sp.driver_id AND h.notas = 'LLEGUE' ORDER BY h.creado_en LIMIT 1) AS driver_llego_en,
                COALESCE(sp.driver_llego_cliente_en, (SELECT h.creado_en FROM pedido_estado_historial h WHERE h.sub_pedido_id = sp.id AND h.cambiado_por = sp.driver_id AND h.notas = 'LLEGUE_CLIENTE' ORDER BY h.creado_en LIMIT 1)) AS driver_llego_cliente_en,

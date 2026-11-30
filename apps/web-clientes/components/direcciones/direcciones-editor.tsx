@@ -285,6 +285,25 @@ export default function DireccionesEditor({
         onClose={() => setModalOpen(false)}
         estaLogueado={true}
         initialData={editando ?? undefined}
+        onGuardada={(saved) => {
+          if (!saved.id) return
+          const updated: DireccionCompleta = {
+            ...saved,
+            id: saved.id,
+            referencia: saved.referencia || null,
+            es_predeterminada: Boolean(saved.es_predeterminada),
+          }
+          setDirecciones((previous) => {
+            const exists = previous.some((item) => item.id === updated.id)
+            const next = previous.map((item) => ({
+              ...item,
+              es_predeterminada: updated.es_predeterminada ? false : item.es_predeterminada,
+            }))
+            return exists
+              ? next.map((item) => item.id === updated.id ? updated : item)
+              : [updated, ...next]
+          })
+        }}
       />
     </div>
   )

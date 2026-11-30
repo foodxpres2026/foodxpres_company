@@ -145,11 +145,13 @@ export default function DireccionModal({
 
     try {
       await onGuardar({
+        id: initialData?.id,
         etiqueta: etiqueta.trim(),
         direccion: direccionTexto.trim(),
         referencia: referencia.trim() || '',
         lat,
         lng,
+        es_predeterminada: initialData?.es_predeterminada,
       })
     } catch {
       setError('Error al guardar. Intenta de nuevo.')

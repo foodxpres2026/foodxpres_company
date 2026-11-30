@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import CategoriasChips from './categorias-chips'
 import {
-  RestauranteHero,
   RestauranteGrid,
   type RestauranteCardData,
 } from './restaurante-card'
@@ -12,8 +11,6 @@ import { useDireccionActual, type DireccionLocal } from '@/hooks/use-direccion-a
 import { ABRIR_DIRECCION_EVENT } from '@/lib/direccion-events'
 
 interface Props {
-  abiertos: RestauranteCardData[]
-  masPedidos: RestauranteCardData[]
   todos: RestauranteCardData[]
   categorias: { id: string; slug: string; nombre: string; emoji: string | null }[]
   categoriaInicial: string | null
@@ -21,8 +18,6 @@ interface Props {
 }
 
 export default function HomeRestaurantes({
-  abiertos,
-  masPedidos,
   todos,
   categorias,
   categoriaInicial,
@@ -49,19 +44,7 @@ export default function HomeRestaurantes({
   const localesFiltrados = categoriaActiva
     ? todos.filter((r) => r.categorias?.some((categoria) => categoria.slug === categoriaActiva))
     : todos
-  const abiertosVisibles = categoriaActiva
-    ? localesFiltrados.filter((r) => r.abierto)
-    : abiertos
-  const masPedidosVisibles = categoriaActiva
-    ? abiertosVisibles.slice(2, 6)
-    : masPedidos
-
-  // Juntar TODOS los ids únicos para calcular envíos de una sola vez
-  const todosLosIds = [
-    ...new Set(
-      [...abiertosVisibles, ...masPedidosVisibles, ...localesFiltrados].map((r) => r.id)
-    ),
-  ]
+  const todosLosIds = [...new Set(localesFiltrados.map((r) => r.id))]
 
   const { envios } = useEnviosMultiples(
     todosLosIds,
@@ -79,8 +62,6 @@ export default function HomeRestaurantes({
     }
   }
 
-  const abiertosDec = abiertosVisibles.map(decorar)
-  const masPedidosDec = masPedidosVisibles.map(decorar)
   const todosDec = localesFiltrados.map(decorar)
 
   // Si no hay dirección, mostrar aviso
@@ -133,46 +114,7 @@ export default function HomeRestaurantes({
         </button>
       )}
 
-      {/* SECCIÓN 1: ABIERTO AHORA */}
-      {!categoriaActiva && abiertosDec.length > 0 && (
-        <section className="mb-8">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="home-section-title text-base font-bold text-white flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-              Abierto ahora
-            </h2>
-            <span className="text-xs text-gray-500">
-              {abiertosDec.length} local{abiertosDec.length === 1 ? '' : 'es'}
-            </span>
-          </div>
-
-          <div className="md:hidden">
-            <RestauranteHero restaurante={abiertosDec[0]} />
-          </div>
-
-          <div className="hidden md:grid grid-cols-2 gap-4">
-            {abiertosDec.slice(0, 2).map((r) => (
-              <RestauranteHero key={r.id} restaurante={r} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* SECCIÓN 2: MÁS PEDIDOS */}
-      {!categoriaActiva && masPedidosDec.length > 0 && (
-        <section className="mb-8">
-          <h2 className="home-section-title text-base font-bold text-white mb-3 flex items-center gap-2">
-            🔥 Los más pedidos hoy
-          </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {masPedidosDec.map((r) => (
-              <RestauranteGrid key={r.id} restaurante={r} />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* SECCIÓN 3: TODOS */}
+      {/* TODOS LOS RESTAURANTES */}
       {todosDec.length > 0 && !categoriaActiva && (
         <section className="mb-8">
           <h2 className="home-section-title text-base font-bold text-white mb-3">
