@@ -80,7 +80,7 @@ export default function DireccionesSelector({
     if (!d.id) return
     const selected: DireccionCompleta = { ...d, id: d.id, referencia: d.referencia || '', es_predeterminada: true }
     setDirecciones((previous) => [selected, ...previous.filter((item) => item.id !== selected.id).map((item) => ({ ...item, es_predeterminada: false }))])
-    onSeleccionar?.(selected)
+    onSeleccionar?.({ ...selected, referencia: selected.referencia ?? '' })
     router.refresh()
     onClose()
   }
