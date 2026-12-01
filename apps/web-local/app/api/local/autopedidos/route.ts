@@ -68,7 +68,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ ok: false, error: 'Revisa dirección, ubicación y productos.' }, { status: 400 })
   try {
     const sql = getSql(), data = parsed.data
-    const restaurants = await sql`SELECT id, nombre, celular, lat, lng, activo FROM restaurantes WHERE id = ${staff.restauranteId} LIMIT 1` as any[]
+    const restaurants = await sql`SELECT id, nombre, celular, lat, lng, activo, trasladar_comision_autopedido_delivery FROM restaurantes WHERE id = ${staff.restauranteId} LIMIT 1` as any[]
     const restaurant = restaurants[0]
     if (!restaurant?.activo) return Response.json({ ok: false, error: 'El local está inactivo.' }, { status: 409 })
     if (!restaurant.celular) return Response.json({ ok: false, error: 'Registra el teléfono del local antes de crear autopedidos.' }, { status: 409 })
@@ -110,18 +110,22 @@ export async function POST(req: Request) {
     const localRule = localRules[0] ?? null
     const driverRule = driverRules[0] ?? null
     const vipCents = data.vip ? Math.round(Number(vipRows[0]?.costo_vip || 0) * 100) : 0
-    const subtotal = subtotalCents / 100, shippingCents = Math.round(shipping.costo * 100)
-    const total = (subtotalCents + shippingCents + vipCents) / 100
+    const subtotal = subtotalCents / 100
     const localCommission = localRule
       ? (localRule.modalidad === 'FIJA' ? Number(localRule.valor) : Math.round(subtotalCents * Number(localRule.valor) / 100) / 100)
       : 0
+    const transferLocalCommission = Boolean(restaurant.trasladar_comision_autopedido_delivery) && localCommission > 0
+    const transferLocalCommissionCents = transferLocalCommission ? Math.round(localCommission * 100) : 0
+    const shippingCents = Math.round((shipping.costo + transferLocalCommissionCents / 100) * 100)
+    const total = (subtotalCents + shippingCents + vipCents) / 100
     const baseShippingCents = Math.round(Number(shipping.costo_base ?? 0) * 100)
-    const driverCommission = Math.round(baseShippingCents * Number(driverRule?.valor ?? 0) / 100) / 100
+    const driverRegularCommissionCents = Math.round(baseShippingCents * Number(driverRule?.valor ?? 0) / 100)
+    const driverCommission = (driverRegularCommissionCents + transferLocalCommissionCents) / 100
     const orderId = randomUUID(), subId = randomUUID(), code = `P-${randomBytes(5).toString('hex').toUpperCase()}`
     const queries: any[] = [
       // Use existing schema only; the order snapshot marks this as a local self-order.
       sql`INSERT INTO pedidos (id, codigo, usuario_id, subtotal, total_envio, vip, costo_vip, total, notas, estado_global) VALUES (${orderId}, ${code}, ${staff.id}, ${subtotal}, ${shippingCents / 100}, ${data.vip}, ${vipCents / 100}, ${total}, ${data.notas || null}, 'ACEPTADO')`,
-      sql`INSERT INTO sub_pedidos (id, pedido_id, restaurante_id, tipo_pedido, estado, aceptado_en, subtotal, costo_envio, recargo_delivery, distancia_km, tiempo_estimado, direccion_snapshot, notas, local_comision_regla_id, local_comision_modalidad, local_comision_valor, local_comision_monto, driver_comision_regla_id, driver_comision_valor, driver_comision_monto) VALUES (${subId}, ${orderId}, ${staff.restauranteId}, 'AUTOPEDIDO', 'ACEPTADO', NOW(), ${subtotal}, ${shippingCents / 100}, ${shipping.recargo_delivery}, ${shipping.distancia_km}, ${data.tiempo_estimado}, ${JSON.stringify({ etiqueta: 'Autopedido', direccion: data.direccion, referencia: data.referencia || null, celular: data.celular, lat: data.lat, lng: data.lng })}::jsonb, ${data.notas || null}, ${localRule?.id ?? null}, ${localRule?.modalidad ?? 'FIJA'}, ${Number(localRule?.valor ?? 0)}, ${localCommission}, ${driverRule?.id ?? null}, ${Number(driverRule?.valor ?? 0)}, ${driverCommission})`,
+      sql`INSERT INTO sub_pedidos (id, pedido_id, restaurante_id, tipo_pedido, estado, aceptado_en, subtotal, costo_envio, recargo_delivery, distancia_km, tiempo_estimado, direccion_snapshot, notas, local_comision_regla_id, local_comision_modalidad, local_comision_valor, local_comision_monto, driver_comision_regla_id, driver_comision_valor, driver_comision_monto, autopedido_comision_al_delivery, comision_local_trasladada_driver, driver_comision_base) VALUES (${subId}, ${orderId}, ${staff.restauranteId}, 'AUTOPEDIDO', 'ACEPTADO', NOW(), ${subtotal}, ${shippingCents / 100}, ${shipping.recargo_delivery}, ${shipping.distancia_km}, ${data.tiempo_estimado}, ${JSON.stringify({ etiqueta: 'Autopedido', direccion: data.direccion, referencia: data.referencia || null, celular: data.celular, lat: data.lat, lng: data.lng })}::jsonb, ${data.notas || null}, ${localRule?.id ?? null}, ${localRule?.modalidad ?? 'FIJA'}, ${Number(localRule?.valor ?? 0)}, ${localCommission}, ${driverRule?.id ?? null}, ${Number(driverRule?.valor ?? 0)}, ${driverCommission}, ${transferLocalCommission}, ${transferLocalCommissionCents / 100}, ${baseShippingCents / 100})`,
       sql`INSERT INTO pedido_estado_historial (sub_pedido_id, estado, cambiado_por, notas) VALUES (${subId}, 'ACEPTADO', ${staff.id}, 'Autopedido aceptado automáticamente al registrarlo por el local')`,
     ]
     for (const item of normalized) {
@@ -131,6 +135,6 @@ export async function POST(req: Request) {
     }
     await sql.transaction(queries)
     await notifyInternalPush('AUTOPEDIDO', subId)
-    return Response.json({ ok: true, data: { id: orderId, codigo: code, total, costo_envio: shipping.costo, distancia_km: shipping.distancia_km } }, { status: 201 })
+    return Response.json({ ok: true, data: { id: orderId, codigo: code, total, costo_envio: shippingCents / 100, distancia_km: shipping.distancia_km } }, { status: 201 })
   } catch (error) { console.error('POST local/autopedidos error:', error); return Response.json({ ok: false, error: error instanceof Error ? error.message : 'No se pudo crear el autopedido.' }, { status: 500 }) }
 }

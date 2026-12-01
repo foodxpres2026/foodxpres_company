@@ -22,6 +22,7 @@ export const restauranteSchema = z.object({
   monto_minimo: z.coerce.number().min(0).default(5),
   // ✨ NUEVO
   costo_envio_minimo: z.coerce.number().min(0).nullable().optional(),
+  trasladar_comision_autopedido_delivery: z.boolean().default(false),
   banner_url: z.string().url().optional().nullable().or(z.literal('')),
   logo_url: z.string().url().optional().nullable().or(z.literal('')),
   activo: z.boolean().default(true),

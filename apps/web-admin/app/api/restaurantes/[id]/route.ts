@@ -19,6 +19,7 @@ export async function GET(
       SELECT id, slug, nombre, subtitulo, direccion_fisica, referencia,
              celular, lat, lng, tiempo_estimado, monto_minimo,
              costo_envio_minimo,
+             trasladar_comision_autopedido_delivery,
              banner_url, logo_url, activo,
              creado_en, actualizado_en
       FROM restaurantes
@@ -103,6 +104,7 @@ export async function PATCH(
         tiempo_estimado = ${d.tiempo_estimado || null},
         monto_minimo = ${d.monto_minimo},
         costo_envio_minimo = ${d.costo_envio_minimo ?? null},
+        trasladar_comision_autopedido_delivery = ${d.trasladar_comision_autopedido_delivery},
         banner_url = ${d.banner_url || null},
         logo_url = ${d.logo_url || null},
         activo = ${d.activo},

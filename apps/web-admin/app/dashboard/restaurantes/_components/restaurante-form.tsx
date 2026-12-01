@@ -22,6 +22,7 @@ export interface RestauranteFormData {
   tiempo_estimado: string
   monto_minimo: number
   costo_envio_minimo: number | null
+  trasladar_comision_autopedido_delivery: boolean
   banner_url: string
   logo_url: string
   activo: boolean
@@ -58,6 +59,7 @@ export default function RestauranteForm({
     tiempo_estimado: initialData?.tiempo_estimado ?? '',
     monto_minimo: initialData?.monto_minimo ?? 5,
     costo_envio_minimo: initialData?.costo_envio_minimo ?? null,
+    trasladar_comision_autopedido_delivery: initialData?.trasladar_comision_autopedido_delivery ?? false,
     banner_url: initialData?.banner_url ?? '',
     logo_url: initialData?.logo_url ?? '',
     activo: initialData?.activo ?? true,
@@ -317,6 +319,21 @@ export default function RestauranteForm({
               <strong className="text-gray-400">Configuración</strong>
             </p>
           )}
+        </div>
+
+        <div className="rounded-xl border border-line-light bg-surface-dark p-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={form.trasladar_comision_autopedido_delivery}
+              onChange={(e) => update('trasladar_comision_autopedido_delivery', e.target.checked)}
+              className="mt-0.5 h-5 w-5 rounded accent-brand focus:ring-brand"
+            />
+            <span>
+              <span className="block text-sm font-medium text-white">Trasladar comisión de autopedidos al delivery</span>
+              <span className="mt-1 block text-xs text-gray-500">El cliente paga ese monto como parte del delivery y se registra como deuda del driver. El local no acumula esa comisión.</span>
+            </span>
+          </label>
         </div>
 
         <div className="flex items-center gap-3 pt-2">

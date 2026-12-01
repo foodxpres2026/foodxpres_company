@@ -65,7 +65,7 @@ export async function GET(request: NextRequest) {
       `,
       sql`
         SELECT cg.id, cg.beneficiario_tipo, cg.beneficiario_id, cg.base,
-               cg.modalidad, cg.valor_regla, cg.monto, cg.creado_en,
+               cg.modalidad, cg.valor_regla, cg.monto, cg.comision_local_trasladada, cg.creado_en,
                p.codigo AS pedido_codigo,
                sp.tipo_pedido,
                CASE WHEN cg.beneficiario_tipo = 'LOCAL' THEN r.nombre ELSE d.nombre END AS beneficiario_nombre
@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
     return Response.json({ ok: true, data: { restaurants, drivers, driverRules: rules, localRules, charges } }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('GET comisiones error:', error)
-    return Response.json({ ok: false, error: 'No se pudieron cargar las comisiones. Revisa que estén aplicadas las migraciones 003 y 006.' }, { status: 500 })
+    return Response.json({ ok: false, error: 'No se pudieron cargar las comisiones. Revisa que estén aplicadas las migraciones 003, 006 y 016.' }, { status: 500 })
   }
 }
 

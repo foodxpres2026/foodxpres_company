@@ -13,6 +13,7 @@ async function getData(id: string) {
     SELECT id, slug, nombre, subtitulo, direccion_fisica, referencia, usuario_id,
            celular, lat, lng, tiempo_estimado, monto_minimo,
            costo_envio_minimo,
+           trasladar_comision_autopedido_delivery,
            banner_url, logo_url, activo
     FROM restaurantes
     WHERE id = ${id}
@@ -87,6 +88,7 @@ export default async function EditarRestaurantePage({
     costo_envio_minimo: restaurante.costo_envio_minimo !== null
       ? Number(restaurante.costo_envio_minimo)
       : null,
+    trasladar_comision_autopedido_delivery: restaurante.trasladar_comision_autopedido_delivery ?? false,
     banner_url: restaurante.banner_url ?? '',
     logo_url: restaurante.logo_url ?? '',
     activo: restaurante.activo,

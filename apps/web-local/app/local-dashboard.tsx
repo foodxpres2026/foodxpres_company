@@ -7,6 +7,8 @@ import AutopedidosPanel from './autopedidos-panel'
 import PushNotifications from './push-notifications'
 import ThemeToggle from './theme-toggle'
 
+type SharedLocation = { lat: number; lng: number }
+
 type Section = 'active' | 'history'
 type OrderOption = { grupo: string; opcion: string; precio_extra: number | string }
 type OrderItem = { id: string; nombre_snapshot: string; cantidad: number; subtotal: number | string; notas: string | null; opciones: OrderOption[] }
@@ -62,9 +64,25 @@ export default function LocalDashboard({ user }: { user: LocalUser }) {
   const [autoMode, setAutoMode] = useState(false)
   const [commissionBalance, setCommissionBalance] = useState<number | null>(null)
   const [showCommissionBalance, setShowCommissionBalance] = useState(false)
+  const [sharedLocation, setSharedLocation] = useState<SharedLocation | null>(null)
+  const [sharedLocationError, setSharedLocationError] = useState(false)
   const pendingSoundTimes = useRef(new Map<string, number>())
   const pendingIds = useRef(new Set<string>())
   const firstOrdersLoad = useRef(true)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('autopedido') !== '1') return
+    const coordinates = params.get('ubicacionCompartida')?.split(',').map(Number)
+    if (coordinates?.length === 2 && Number.isFinite(coordinates[0]) && Number.isFinite(coordinates[1]) && Math.abs(coordinates[0]) <= 90 && Math.abs(coordinates[1]) <= 180) {
+      setSharedLocation({ lat: coordinates[0], lng: coordinates[1] })
+      setSharedLocationError(false)
+    } else {
+      setSharedLocationError(params.get('errorUbicacionCompartida') === '1')
+    }
+    setAutoMode(true)
+    window.history.replaceState({}, '', window.location.pathname)
+  }, [])
 
   const loadCommissionBalance = useCallback(async () => {
     try {
@@ -188,7 +206,7 @@ export default function LocalDashboard({ user }: { user: LocalUser }) {
         <main className="local-orders-main">
             {notice && <div className="local-notice" role="status">✓ {notice}</div>}
             {error && <div className="local-error" role="alert"><span>{error}</span><button onClick={() => void load()}>Reintentar</button></div>}
-            {autoMode ? <AutopedidosPanel onBack={() => setAutoMode(false)} onCreated={() => { setAutoMode(false); setSection('active'); setNotice('Autopedido creado y aceptado; ya está en Pedidos.'); void load(); void loadCommissionBalance() }} /> : <>
+            {autoMode ? <AutopedidosPanel sharedLocation={sharedLocation} sharedLocationError={sharedLocationError} onBack={() => { setAutoMode(false); setSharedLocation(null); setSharedLocationError(false) }} onCreated={() => { setSharedLocation(null); setSharedLocationError(false); setAutoMode(false); setSection('active'); setNotice('Autopedido creado y aceptado; ya está en Pedidos.'); void load(); void loadCommissionBalance() }} /> : <>
               <div className="local-page-heading"><div><p className="local-eyebrow">PANEL DEL LOCAL</p><h1>{title}</h1><p>Pedidos normales y autopedidos, organizados por estado.</p></div><button className="local-refresh" onClick={() => { void load(); void loadCommissionBalance() }} disabled={loading}>↻ <span>Actualizar</span></button></div>
               <div className="local-mobile-tabs">{sections.map((tab) => <button key={tab.id} onClick={() => setSection(tab.id)} className={section === tab.id ? 'active' : ''}>{tab.label}<span>{counts[tab.id]}</span></button>)}</div>
               <div className="local-list-meta"><span>{visibleOrders.length} {visibleOrders.length === 1 ? 'pedido' : 'pedidos'}</span><span>Actualizado {refreshAt ? refreshAt.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : '—'} · {section === 'active' ? 'Auto cada 15 s' : 'Actualización manual'}</span></div>

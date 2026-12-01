@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
     if (!clientApiBase) return Response.json({ ok: false, error: 'El servicio de envíos todavía no está configurado' }, { status: 503 })
 
     const restaurantRows = (await sql`
-      SELECT id, activo FROM restaurantes WHERE id = ${staff.restaurantId} LIMIT 1
+      SELECT id, activo, trasladar_comision_autopedido_delivery FROM restaurantes WHERE id = ${staff.restaurantId} LIMIT 1
     `) as any[]
     if (restaurantRows.length === 0 || !restaurantRows[0].activo) {
       return Response.json({ ok: false, error: 'El restaurante está inactivo' }, { status: 409 })
@@ -184,8 +184,6 @@ export async function POST(req: NextRequest) {
     const customerId = customerRows[0].id
 
     const subtotal = subtotalCentimos / 100
-    const envioCentimos = Math.round(envio.costo * 100)
-    const total = (subtotalCentimos + envioCentimos) / 100
     const [localRules, driverRules] = await Promise.all([
       sql`SELECT id, modalidad, valor FROM comision_reglas WHERE beneficiario_tipo = 'LOCAL' AND tipo_pedido = 'AUTOPEDIDO'
           AND restaurante_id = ${staff.restaurantId} ORDER BY creado_en DESC, id DESC LIMIT 1`,
@@ -197,8 +195,14 @@ export async function POST(req: NextRequest) {
     const localCommission = localRule
       ? (localRule.modalidad === 'FIJA' ? Number(localRule.valor) : Math.round(subtotalCentimos * Number(localRule.valor) / 100) / 100)
       : 0
+    const transferLocalCommission = Boolean(restaurantRows[0].trasladar_comision_autopedido_delivery) && localCommission > 0
+    if (transferLocalCommission) envio.costo = Math.round((envio.costo + localCommission) * 100) / 100
+    const envioCentimos = Math.round(envio.costo * 100)
+    const total = (subtotalCentimos + envioCentimos) / 100
     const driverBaseCents = Math.round(envio.costo_base * 100)
-    const driverCommission = Math.round(driverBaseCents * Number(driverRule?.valor ?? 0) / 100) / 100
+    const driverRegularCommissionCents = Math.round(driverBaseCents * Number(driverRule?.valor ?? 0) / 100)
+    const transferLocalCommissionCents = transferLocalCommission ? Math.round(localCommission * 100) : 0
+    const driverCommission = (driverRegularCommissionCents + transferLocalCommissionCents) / 100
     const pedidoId = randomUUID()
     const subPedidoId = randomUUID()
     const pedidoCodigo = orderCode()
@@ -209,8 +213,8 @@ export async function POST(req: NextRequest) {
         VALUES (${pedidoId}, ${pedidoCodigo}, ${customerId}, 'AUTOPEDIDO', ${staff.id}, ${subtotal}, ${envioCentimos / 100}, ${total}, ${data.notas || null}, 'PENDIENTE')
       `,
       sql`
-        INSERT INTO sub_pedidos (id, pedido_id, restaurante_id, tipo_pedido, estado, subtotal, costo_envio, recargo_delivery, distancia_km, direccion_snapshot, local_comision_regla_id, local_comision_modalidad, local_comision_valor, local_comision_monto, driver_comision_regla_id, driver_comision_valor, driver_comision_monto)
-        VALUES (${subPedidoId}, ${pedidoId}, ${staff.restaurantId}, 'AUTOPEDIDO', 'PENDIENTE', ${subtotal}, ${envioCentimos / 100}, ${envio.recargo_delivery}, ${envio.distancia_km}, ${JSON.stringify(dirSnapshot)}::jsonb, ${localRule?.id ?? null}, ${localRule?.modalidad ?? 'FIJA'}, ${Number(localRule?.valor ?? 0)}, ${localCommission}, ${driverRule?.id ?? null}, ${Number(driverRule?.valor ?? 0)}, ${driverCommission})
+        INSERT INTO sub_pedidos (id, pedido_id, restaurante_id, tipo_pedido, estado, subtotal, costo_envio, recargo_delivery, distancia_km, direccion_snapshot, local_comision_regla_id, local_comision_modalidad, local_comision_valor, local_comision_monto, driver_comision_regla_id, driver_comision_valor, driver_comision_monto, autopedido_comision_al_delivery, comision_local_trasladada_driver, driver_comision_base)
+        VALUES (${subPedidoId}, ${pedidoId}, ${staff.restaurantId}, 'AUTOPEDIDO', 'PENDIENTE', ${subtotal}, ${envioCentimos / 100}, ${envio.recargo_delivery}, ${envio.distancia_km}, ${JSON.stringify(dirSnapshot)}::jsonb, ${localRule?.id ?? null}, ${localRule?.modalidad ?? 'FIJA'}, ${Number(localRule?.valor ?? 0)}, ${localCommission}, ${driverRule?.id ?? null}, ${Number(driverRule?.valor ?? 0)}, ${driverCommission}, ${transferLocalCommission}, ${transferLocalCommissionCents / 100}, ${driverBaseCents / 100})
       `,
       sql`
         INSERT INTO pedido_estado_historial (sub_pedido_id, estado, cambiado_por, notas)

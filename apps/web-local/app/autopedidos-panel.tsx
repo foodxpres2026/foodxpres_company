@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import MapPicker from './map-picker'
 
 type Restaurant = { nombre: string; celular: string | null; direccion_fisica: string | null; referencia: string | null; lat: number | null; lng: number | null }
-type Shipping = { costo: number | null; distancia_km: number; duracion_min: number; fuente: string; permitido: boolean; razon?: string | null }
+type Shipping = { costo: number | null; comision_local_trasladada?: number; distancia_km: number; duracion_min: number; fuente: string; permitido: boolean; razon?: string | null }
 type Data = { restaurant: Restaurant }
 const money = (n: number) => `S/ ${n.toFixed(2)}`
 function normalizePeruvianPhone(value: string) {
@@ -27,13 +27,19 @@ function parseCoordinates(value: string): { lat: number; lng: number } | null {
 const inputStyle: CSSProperties = { width: '100%', minWidth: 0, padding: '11px 12px', color: 'var(--input-text)', background: 'var(--input-bg)', border: '1px solid var(--line)', borderRadius: 9, outline: 'none' }
 const labelStyle: CSSProperties = { display: 'grid', gap: 6, color: 'var(--muted)', fontSize: 11 }
 
-export default function AutopedidosPanel({ onBack, onCreated }: { onBack: () => void; onCreated: () => void }) {
+export default function AutopedidosPanel({ onBack, onCreated, sharedLocation, sharedLocationError }: { onBack: () => void; onCreated: () => void; sharedLocation: { lat: number; lng: number } | null; sharedLocationError: boolean }) {
   const [data, setData] = useState<Data | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
-  const [address, setAddress] = useState(''), [reference, setReference] = useState(''), [celular, setCelular] = useState(''), [prepMinutes, setPrepMinutes] = useState('30'), [coordinateInput, setCoordinateInput] = useState(''), [lat, setLat] = useState(''), [lng, setLng] = useState(''), [shipping, setShipping] = useState<Shipping | null>(null), [shippingBusy, setShippingBusy] = useState(false)
+  const [address, setAddress] = useState(''), [reference, setReference] = useState(''), [celular, setCelular] = useState(''), [prepMinutes, setPrepMinutes] = useState('30'), [coordinateInput, setCoordinateInput] = useState(''), [lat, setLat] = useState(sharedLocation ? String(sharedLocation.lat) : ''), [lng, setLng] = useState(sharedLocation ? String(sharedLocation.lng) : ''), [shipping, setShipping] = useState<Shipping | null>(null), [shippingBusy, setShippingBusy] = useState(false)
   const [localLat, setLocalLat] = useState(''), [localLng, setLocalLng] = useState('')
   const [mapTarget, setMapTarget] = useState<'local' | 'client' | null>(null)
   const load = useCallback(async () => { setBusy(true); setError(''); try { const res = await fetch('/api/local/autopedidos', { cache: 'no-store' }); const body = await res.json(); if (!res.ok || !body.ok) throw new Error(body.error || 'No se pudo cargar el local'); setData(body.data) } catch (e) { setError(e instanceof Error ? e.message : 'Error de conexión') } finally { setBusy(false) } }, [])
   useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    if (!sharedLocation) return
+    setLat(String(sharedLocation.lat))
+    setLng(String(sharedLocation.lng))
+    setAddress(`Ubicación ${sharedLocation.lat.toFixed(6)}, ${sharedLocation.lng.toFixed(6)}`)
+  }, [sharedLocation])
   useEffect(() => {
     setShipping(null)
     setShippingBusy(false)
@@ -69,14 +75,14 @@ export default function AutopedidosPanel({ onBack, onCreated }: { onBack: () => 
   const clientReady = /^9\d{8}$/.test(celular) && address.trim().length>=3 && Number.isFinite(Number(lat)) && lat!=='' && Number.isFinite(Number(lng)) && lng!=='' && Number.isInteger(Number(prepMinutes)) && Number(prepMinutes)>=1 && Number(prepMinutes)<=180
   return <div>
     <div className="local-page-heading"><div><p className="local-eyebrow">PEDIDO PARA TU LOCAL</p><h1>Autopedido rápido</h1><p>El punto de recojo y el teléfono del local se toman de la ficha del restaurante.</p></div><button className="local-refresh" onClick={onBack}>← <span>Volver a pedidos</span></button></div>
-    {notice && <div className="local-notice" role="status">✓ {notice}</div>}{error && <div className="local-error" role="alert"><span>{error}</span><button onClick={()=>setError('')}>Cerrar</button></div>}
+    {notice && <div className="local-notice" role="status">✓ {notice}</div>}{sharedLocationError && <div className="local-error" role="status"><span>No pudimos leer las coordenadas del enlace compartido. Marca la ubicación en el mapa.</span></div>}{error && <div className="local-error" role="alert"><span>{error}</span><button onClick={()=>setError('')}>Cerrar</button></div>}
     {busy && !data ? <div className="local-empty">Cargando menú…</div> : data && <div className="auto-layout">
       <div className="auto-main">
         <section className="auto-panel"><div className="auto-panel-heading"><div><h2>Entrega del cliente</h2><p>El recojo será en {data.restaurant.nombre}; no necesitas volver a indicar su ubicación.</p></div></div>
           <div className="auto-location-card"><h3>📍 Recojo en {data.restaurant.nombre}</h3><p>{localReady ? data.restaurant.direccion_fisica || 'Ubicación del local guardada' : 'El restaurante todavía no tiene ubicación guardada.'}</p><p>Teléfono del local: {data.restaurant.celular || 'Sin teléfono registrado'}</p></div>
           <div className="auto-location-card">
             <h3>🏠 Entrega al cliente</h3>
-            <p>Pega las coordenadas o selecciona la ubicación en el mapa; luego ingresa el celular del cliente y una referencia si hace falta.</p>
+            <p>{sharedLocation ? 'Ubicación recibida de Google Maps. Confirma el punto y completa los datos del cliente.' : 'Pega las coordenadas o selecciona la ubicación en el mapa; también puedes compartir desde Google Maps hacia FOODXPRES Local.'}</p>
             <label style={labelStyle}>Coordenadas copiadas<input style={inputStyle} value={coordinateInput} onChange={e=>setCoordinateInput(e.target.value)} placeholder="-8.38294, -74.56939" inputMode="decimal"/></label>
             <p className="auto-location-help">En Google Maps, mantén presionado el punto y copia las coordenadas que aparecen.</p>
             <button className="local-refresh" type="button" onClick={()=>void useCoordinates()}>Usar coordenadas</button>

@@ -14,6 +14,7 @@ export async function GET() {
       SELECT id, slug, nombre, subtitulo, direccion_fisica, referencia,
              celular, lat, lng, tiempo_estimado, monto_minimo,
              costo_envio_minimo,
+             trasladar_comision_autopedido_delivery,
              banner_url, logo_url, activo,
              creado_en, actualizado_en, orden_inicio
       FROM restaurantes
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
         slug, nombre, subtitulo, direccion_fisica, referencia,
         celular, lat, lng, tiempo_estimado, monto_minimo,
         costo_envio_minimo,
+        trasladar_comision_autopedido_delivery,
         banner_url, logo_url, activo, orden_inicio
       ) VALUES (
         ${d.slug}, ${d.nombre}, ${d.subtitulo || null},
@@ -70,6 +72,7 @@ export async function POST(req: NextRequest) {
         ${d.celular || null}, ${d.lat ?? null}, ${d.lng ?? null},
         ${d.tiempo_estimado || null}, ${d.monto_minimo},
         ${d.costo_envio_minimo ?? null},
+        ${d.trasladar_comision_autopedido_delivery},
         ${d.banner_url || null}, ${d.logo_url || null}, ${d.activo},
         COALESCE((SELECT MAX(orden_inicio) + 1 FROM restaurantes), 0)
       )
