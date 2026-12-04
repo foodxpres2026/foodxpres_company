@@ -260,7 +260,7 @@ export async function POST(req: NextRequest) {
           const cantidadElegida = elegidas.filter((opcion) => opcion.grupo_id === definicion.grupo_id).length
           const minimo = definicion.requerido
             ? Math.max(1, definicion.minimo)
-            : definicion.minimo
+            : cantidadElegida === 0 ? 0 : definicion.minimo
           if (cantidadElegida < minimo || cantidadElegida > definicion.maximo) {
             return Response.json(
               { ok: false, error: `Completa las opciones de ${plato.nombre}` },

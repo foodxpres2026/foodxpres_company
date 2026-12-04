@@ -87,7 +87,8 @@ export async function POST(req: Request) {
       }
       for (const group of product.grupos) {
         const count = choices.filter((c) => c.grupo_id === group.id).length
-        if (count < (group.requerido ? Math.max(1, group.minimo) : group.minimo) || count > group.maximo) return Response.json({ ok: false, error: `Completa las opciones de ${product.nombre}.` }, { status: 400 })
+        const minimum = group.requerido ? Math.max(1, group.minimo) : count === 0 ? 0 : group.minimo
+        if (count < minimum || count > group.maximo) return Response.json({ ok: false, error: `Completa las opciones de ${product.nombre}.` }, { status: 400 })
       }
       const unit = Math.round(product.precio * 100) + choices.reduce((sum, c) => sum + Math.round(c.precio_extra * 100), 0)
       subtotalCents += unit * item.cantidad

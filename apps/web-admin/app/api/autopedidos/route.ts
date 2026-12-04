@@ -126,7 +126,9 @@ export async function POST(req: NextRequest) {
       }
       for (const grupo of plato.grupos.values()) {
         const count = elegidas.filter((op) => op.grupo_id === grupo.id).length
-        const minimum = grupo.requerido ? Math.max(1, Number(grupo.minimo)) : Number(grupo.minimo)
+        const minimum = grupo.requerido
+          ? Math.max(1, Number(grupo.minimo))
+          : count === 0 ? 0 : Number(grupo.minimo)
         if (count < minimum || count > Number(grupo.maximo)) {
           return Response.json({ ok: false, error: `Completa las opciones de ${plato.nombre}` }, { status: 400 })
         }

@@ -208,9 +208,13 @@ export default function OpcionesModal({
                       {grupo.titulo}
                     </h3>
                     <p className="text-[11px] text-gray-500 mt-0.5">
-                      {grupo.maximo === 1
-                        ? 'Elige 1 opción'
-                        : `Elige entre ${grupo.minimo} y ${grupo.maximo}`}
+                      {grupo.requerido
+                        ? grupo.maximo === 1
+                          ? 'Elige 1 opción'
+                          : `Elige entre ${grupo.minimo} y ${grupo.maximo}`
+                        : grupo.maximo === 1
+                          ? 'Elige hasta 1 opción'
+                          : `Opcional: hasta ${grupo.maximo} opciones${grupo.minimo > 1 ? `; si eliges, mínimo ${grupo.minimo}` : ''}`}
                       {grupo.requerido && ' · Obligatorio'}
                     </p>
                   </div>
