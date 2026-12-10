@@ -12,6 +12,24 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     const sql = getSql()
     const updated = await sql`SELECT tomar_pedido_driver(${id}::uuid, ${driver.id}::uuid, FALSE) AS estado` as { estado: string }[]
     if (!updated.length) return Response.json({ ok: false, error: 'No se pudo reservar el pedido.' }, { status: 409 })
+    await sql.transaction([
+      sql`SELECT p.id
+          FROM pedidos p INNER JOIN sub_pedidos sp ON sp.pedido_id = p.id
+          WHERE sp.id = ${id} AND sp.driver_id = ${driver.id}
+          FOR UPDATE OF p`,
+      sql`UPDATE sub_pedidos AS actual
+          SET se_quedo_propina = TRUE,
+              propina_vip_monto = p.propina + CASE WHEN p.vip THEN p.costo_vip ELSE 0 END
+          FROM pedidos p
+          WHERE actual.id = ${id} AND actual.pedido_id = p.id
+            AND actual.driver_id = ${driver.id}
+            AND (actual.se_quedo_propina OR NOT EXISTS (
+              SELECT 1 FROM sub_pedidos otro
+              WHERE otro.pedido_id = actual.pedido_id
+                AND otro.id <> actual.id AND otro.se_quedo_propina = TRUE
+            ))
+            AND (p.propina > 0 OR (p.vip AND p.costo_vip > 0))`,
+    ])
     await sql`INSERT INTO pedido_estado_historial (sub_pedido_id, estado, cambiado_por, notas) VALUES (${id}, ${updated[0].estado}, ${driver.id}, 'Pedido reservado por el driver')`
     await notifyInternalPush('DRIVER_TAKEN', id)
     return Response.json({ ok: true })
